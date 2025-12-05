@@ -21,6 +21,7 @@ Set environment variables before starting the service or populate them in the sy
 - `DISCORD_BOT_TOKEN` – Discord bot token (leave empty to disable the bot and run only webhook notifications).
 - `THRESHOLDS` – Comma-separated list of win probability thresholds (e.g., `0.8,0.9`).
 - `POLL_INTERVAL_SECONDS` – Seconds between ESPN polls (default: 30).
+- `LOG_LEVEL` – Logging verbosity (`DEBUG`, `INFO`, `WARNING`, etc.); defaults to `INFO`.
 
 ## Installation
 1. Install Python 3.10+ and create the working directory:
@@ -43,6 +44,7 @@ Set environment variables before starting the service or populate them in the sy
 source /opt/nfl-game-tracker/.venv/bin/activate
 python -m nfl_tracker
 ```
+Logs (printed to stdout/stderr or captured by systemd) include ESPN request statuses, threshold notifications, and errors for webhook or API failures. Increase verbosity with `LOG_LEVEL=DEBUG` to view per-request details.
 
 ## Systemd service (Ubuntu)
 1. Copy the provided unit file:

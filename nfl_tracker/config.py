@@ -13,6 +13,7 @@ class Config:
         self.discord_bot_token = os.getenv("DISCORD_BOT_TOKEN", "")
         self.poll_interval_seconds = int(os.getenv("POLL_INTERVAL_SECONDS", "30"))
         self.thresholds = self._parse_thresholds(os.getenv("THRESHOLDS", "0.8,0.9"))
+        self.log_level = os.getenv("LOG_LEVEL", "INFO").upper()
         self.espn_scoreboard_url = (
             "https://site.api.espn.com/apis/v2/sports/football/nfl/scoreboard"
         )

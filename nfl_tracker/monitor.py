@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
@@ -39,11 +40,13 @@ class GameMonitor:
         self._threshold_state: Dict[str, Dict[str, Dict[float, bool]]] = {}
         self._snapshots: Dict[str, GameSnapshot] = {}
         self._lock = asyncio.Lock()
+        self._logger = logging.getLogger(self.__class__.__name__)
 
     def set_thresholds(self, thresholds: List[float]) -> None:
         self.thresholds = sorted(thresholds)
         # Reset state so fresh notifications are emitted for new levels.
         self._threshold_state = {}
+        self._logger.info("Thresholds updated to %s; notification state reset", self.thresholds)
 
     def get_snapshots(self) -> List[GameSnapshot]:
         return list(self._snapshots.values())
@@ -56,18 +59,24 @@ class GameMonitor:
         return None
 
     async def run(self) -> None:
+        self._logger.info(
+            "Starting monitor loop: poll_interval=%ss, thresholds=%s",
+            self.poll_interval_seconds,
+            self.thresholds,
+        )
         while True:
             try:
                 await self.poll_once()
             except Exception:
-                # Swallow exceptions to keep the monitor alive. In a production
-                # setup we would log this.
-                pass
+                # Keep the monitor alive but surface details for diagnosis.
+                self._logger.exception("Unexpected error during poll loop")
             await asyncio.sleep(self.poll_interval_seconds)
 
     async def poll_once(self) -> None:
+        self._logger.debug("Polling ESPN scoreboard")
         scoreboard = await self.client.fetch_scoreboard()
         events = scoreboard.get("events", [])
+        self._logger.info("Fetched %d events from scoreboard", len(events))
         event_ids = [event.get("id", "") for event in events if event.get("id")]
         summaries = await self.client.fetch_summaries_for_events(event_ids)
 
@@ -75,10 +84,12 @@ class GameMonitor:
             for event in events:
                 event_id = event.get("id")
                 if not event_id:
+                    self._logger.warning("Encountered event without ID; skipping: %s", event)
                     continue
                 summary = summaries.get(event_id, {})
                 snapshot = self._build_snapshot(event, summary)
                 if not snapshot:
+                    self._logger.debug("Skipping incomplete snapshot for event_id=%s", event_id)
                     continue
                 self._snapshots[event_id] = snapshot
                 await self._process_thresholds(snapshot)
@@ -111,6 +122,13 @@ class GameMonitor:
             f"Records: {snapshot.away_team} {snapshot.away_record}, {snapshot.home_team} {snapshot.home_record}.\n"
             f"Clock: {snapshot.game_clock} | Period: {snapshot.period}.\n"
             f"Situation: {snapshot.down_distance} | Possession: {snapshot.possession} | Yard line: {snapshot.yard_line}."
+        )
+        self._logger.info(
+            "Notification: %s %s %.1f%% for threshold %.0f%%",
+            team_name,
+            "crossed above" if crossed else "dropped below",
+            probability * 100,
+            threshold * 100,
         )
         await self.notifier.send_message(message)
 
