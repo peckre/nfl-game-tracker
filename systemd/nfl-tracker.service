@@ -1,0 +1,18 @@
+[Unit]
+Description=NFL game tracker
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=DISCORD_WEBHOOK_URL=
+Environment=DISCORD_BOT_TOKEN=
+Environment=THRESHOLDS=0.8,0.9
+Environment=POLL_INTERVAL_SECONDS=30
+WorkingDirectory=/opt/nfl-game-tracker
+ExecStart=/usr/bin/python3 -m nfl_tracker
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
